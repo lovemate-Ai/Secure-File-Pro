@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="SecureFile Pro: Encode, Decode, and encrypt multiple files online securely with Base64, Hex, or URL encoding and password protection.">
+<meta name="keywords" content="file encoder, file decoder, AES encryption, Base64, Hex, URL encoding, multi-file online tool">
+<meta name="author" content="SecureFile Tools">
+<title>SecureFile Pro – Complete File Encoder & Decoder Tool</title>
+
+<!-- CryptoJS CDN for AES -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+
+<style>
+body { font-family: Arial, sans-serif; margin:0; padding:0; background:#f0f2f5; display:flex; flex-direction:column; align-items:center; }
+header { background:#34495E; color:white; width:100%; padding:20px; text-align:center; }
+header h1 { margin:0; font-size:2em; }
+main { max-width:1000px; width:95%; margin:20px auto; background:white; padding:20px; border-radius:10px; box-shadow:0 4px 15px rgba(0,0,0,0.1); }
+input, textarea, select, button { margin:5px 0; padding:10px; width:100%; box-sizing:border-box; }
+textarea { height:200px; resize:vertical; }
+button { width:auto; margin-right:5px; border:none; border-radius:5px; cursor:pointer; }
+button.encode { background:#27AE60; color:white; }
+button.decode { background:#C0392B; color:white; }
+button.copy { background:#2980B9; color:white; }
+.drag-drop { border:2px dashed #7f8c8d; padding:30px; text-align:center; margin-bottom:10px; border-radius:10px; cursor:pointer; transition:0.3s; }
+.drag-drop.dragover { background:#ecf0f1; }
+.progress-bar { width:100%; background:#ddd; border-radius:5px; overflow:hidden; margin:10px 0; height:20px; }
+.progress-fill { height:100%; width:0; background:#27AE60; text-align:center; color:white; font-size:12px; line-height:20px; }
+.file-output { margin:10px 0; border:1px solid #ccc; padding:10px; border-radius:5px; background:#fafafa; }
+.ad-placeholder { width:100%; height:100px; background:#ddd; display:flex; justify-content:center; align-items:center; margin-top:20px; color:#555; font-weight:bold; }
+label { font-weight:bold; margin-top:10px; display:block; }
+</style>
+</head>
+<body>
+
+<header>
+<h1>SecureFile Pro</h1>
+<p>Complete Online File Encoder & Decoder with AES Password Protection</p>
+</header>
+
+<main>
+<div class="drag-drop" id="dragDropArea">Drag & Drop Files Here or Click to Upload</div>
+<input type="file" id="fileInput" multiple style="display:none;">
+
+<label for="encoding">Encoding Type:</label>
+<select id="encoding">
+<option value="base64">Base64</option>
+<option value="hex">Hexadecimal</option>
+<option value="url">URL Encoding</option>
+</select>
+
+<label for="password">Password (optional for AES Encryption):</label>
+<input type="password" id="password" placeholder="Enter password">
+
+<div>
+<button class="encode" onclick="processFiles(true)">Encode & Encrypt</button>
+<button class="decode" onclick="processFiles(false)">Decrypt & Decode</button>
+<button class="copy" onclick="copyAllOutput()">Copy All</button>
+</div>
+
+<div class="progress-bar">
+<div class="progress-fill" id="progressFill">0%</div>
+</div>
+
+<div id="fileOutputs"></div>
+
+<div class="ad-placeholder">Your Ad Here</div>
+</main>
+
+<script>
+let filesData = [];
+const dragDropArea = document.getElementById('dragDropArea');
+const fileInput = document.getElementById('fileInput');
+const progressFill = document.getElementById('progressFill');
+const fileOutputs = document.getElementById('fileOutputs');
+
+dragDropArea.addEventListener('click', () => fileInput.click());
+dragDropArea.addEventListener('dragover', e => { e.preventDefault(); dragDropArea.classList.add('dragover'); });
+dragDropArea.addEventListener('dragleave', () => dragDropArea.classList.remove('dragover'));
+dragDropArea.addEventListener('drop', e => {
+    e.preventDefault();
+    dragDropArea.classList.remove('dragover');
+    handleFiles(e.dataTransfer.files);
+});
+fileInput.addEventListener('change', e => handleFiles(e.target.files));
+
+function handleFiles(files) {
+    filesData = [];
+    fileOutputs.innerHTML = '';
+    for (let file of files) {
+        const reader = new FileReader();
+        reader.onload = e => {
+            filesData.push({name:file.name, content:e.target.result});
+            displayFileOutput(file.name, '');
+        };
+        reader.readAsBinaryString(file);
+    }
+}
+
+function displayFileOutput(filename, content) {
+    let existing = document.getElementById('file-' + filename);
+    if (!existing) {
+        const div = document.createElement('div');
+        div.className = 'file-output';
+        div.id = 'file-' + filename;
+        div.innerHTML = `<strong>${filename}</strong><textarea readonly>${content}</textarea><button onclick="copyText('${filename}')">Copy</button><button onclick="downloadText('${filename}')">Download</button>`;
+        fileOutputs.appendChild(div);
+    } else {
+        existing.querySelector('textarea').value = content;
+    }
+}
+
+function processFiles(encode=true) {
+    const encoding = document.getElementById('encoding').value;
+    const password = document.getElementById('password').value;
+    if (!filesData.length) { alert('Please upload files first'); return; }
+
+    filesData.forEach((file, index) => {
+        setTimeout(() => {
+            let content = file.content;
+            try {
+                if (!encode && password) {
+                    content = CryptoJS.AES.decrypt(content, password).toString(CryptoJS.enc.Utf8);
+                    if (!content) throw new Error('Decryption failed');
+                }
+                if (encode) {
+                    if (encoding==='base64') content = btoa(content);
+                    else if (encoding==='hex') content = Array.from(content).map(c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+                    else if (encoding==='url') content = encodeURIComponent(content);
+                    if (password) content = CryptoJS.AES.encrypt(content, password).toString();
+                } else if (!encode) {
+                    if (encoding==='base64') content = atob(content);
+                    else if (encoding==='hex') content = content.match(/.{1,2}/g).map(h=>String.fromCharCode(parseInt(h,16))).join('');
+                    else if (encoding==='url') content = decodeURIComponent(content);
+                }
+                displayFileOutput(file.name, content);
+            } catch(e) { alert(`${encode ? 'Encoding' : 'Decoding'} failed for ${file.name}`); }
+            progressFill.style.width = ((index+1)/filesData.length*100) + '%';
+            progressFill.textContent = Math.round((index+1)/filesData.length*100) + '%';
+        }, 100*index);
+    });
+}
+
+function copyText(filename) {
+    const textarea = document.querySelector(`#file-${filename} textarea`);
+    textarea.select();
+    navigator.clipboard.writeText(textarea.value);
+    alert(`Copied ${filename}`);
+}
+
+function downloadText(filename) {
+    const textarea = document.querySelector(`#file-${filename} textarea`);
+    const blob = new Blob([textarea.value], {type:'text/plain'});
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename + '_encoded.txt';
+    link.click();
+}
+
+function copyAllOutput() {
+    let allText = '';
+    document.querySelectorAll('.file-output textarea').forEach(t => allText += t.value + '\n\n');
+    navigator.clipboard.writeText(allText);
+    alert('Copied all files!');
+}
+</script>
+
+</body>
+</html>
